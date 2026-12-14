@@ -51,7 +51,15 @@ async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`API error ${res.status}: ${text}`);
+    // Dining routes answer { error }; older routes may send plain text.
+    let message = text;
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (parsed && typeof parsed === 'object' && 'error' in parsed && typeof parsed.error === 'string') {
+        message = parsed.error;
+      }
+    } catch {}
+    throw new Error(`API error ${res.status}: ${message}`);
   }
   if (res.status === 204) return undefined as T;
   return res.json();

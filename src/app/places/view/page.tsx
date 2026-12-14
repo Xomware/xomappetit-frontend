@@ -62,7 +62,6 @@ function Place({ place }: { place: PlaceDetail }) {
   const meta = [categoryLabel(r.category), [r.address, r.city, r.region].filter(Boolean).join(', ')]
     .filter(Boolean)
     .join(' · ');
-  const dishNames = new Map(dishes.map((d) => [d.dishId, d.name]));
   const logHref = `/visits/new?restaurantId=${encodeURIComponent(r.restaurantId)}`;
 
   return (
@@ -115,13 +114,13 @@ function Place({ place }: { place: PlaceDetail }) {
           ) : (
             <ul className="space-y-2">
               {myVisits.map((v) => (
-                <VisitCard key={v.visitId} visit={v} dishNames={dishNames} mine />
+                <VisitCard key={v.visitId} visit={v} mine />
               ))}
             </ul>
           )}
         </Section>
 
-        <FriendVisits visits={friendVisits} dishNames={dishNames} />
+        <FriendVisits visits={friendVisits} />
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -195,7 +194,7 @@ function sortDishes(dishes: PlaceDish[]): PlaceDish[] {
 }
 
 function DishRow({ dish }: { dish: PlaceDish }) {
-  const notes = dish.myNotes.map((n) => (typeof n === 'string' ? n : n.notes)).filter(Boolean);
+  const notes = dish.myNotes.filter((n) => n.notes);
   return (
     <li className="bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-3">
       <p className="font-semibold text-zinc-100">{dish.name}</p>
@@ -209,8 +208,11 @@ function DishRow({ dish }: { dish: PlaceDish }) {
       </div>
       {notes.length > 0 && (
         <ul className="mt-2 space-y-1 border-l-2 border-coral-500/40 pl-3">
-          {notes.map((n, i) => (
-            <li key={i} className="text-sm text-zinc-300 break-words">{n}</li>
+          {notes.map((n) => (
+            <li key={n.visitId} className="text-sm text-zinc-300 break-words">
+              {n.notes}
+              <span className="block text-xs text-zinc-500">{formatDate(n.visitedAt)}</span>
+            </li>
           ))}
         </ul>
       )}
@@ -218,7 +220,7 @@ function DishRow({ dish }: { dish: PlaceDish }) {
   );
 }
 
-function FriendVisits({ visits, dishNames }: { visits: Visit[]; dishNames: Map<string, string> }) {
+function FriendVisits({ visits }: { visits: Visit[] }) {
   const { map: users } = useUsersById(visits.map((v) => v.userId));
   return (
     <Section title="Friends’ visits">
@@ -227,7 +229,7 @@ function FriendVisits({ visits, dishNames }: { visits: Visit[]; dishNames: Map<s
       ) : (
         <ul className="space-y-2">
           {visits.map((v) => (
-            <VisitCard key={v.visitId} visit={v} dishNames={dishNames} who={userLabel(users.get(v.userId))} />
+            <VisitCard key={v.visitId} visit={v} who={userLabel(users.get(v.userId))} />
           ))}
         </ul>
       )}
@@ -237,12 +239,11 @@ function FriendVisits({ visits, dishNames }: { visits: Visit[]; dishNames: Map<s
 
 interface VisitCardProps {
   visit: Visit;
-  dishNames: Map<string, string>;
   mine?: boolean;
   who?: string;
 }
 
-function VisitCard({ visit, dishNames, mine, who }: VisitCardProps) {
+function VisitCard({ visit, mine, who }: VisitCardProps) {
   const rated = AXES.filter((a) => visit.ratings[a] != null);
   return (
     <li className="bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-3 space-y-2">
@@ -265,7 +266,7 @@ function VisitCard({ visit, dishNames, mine, who }: VisitCardProps) {
           {visit.dishRatings.map((d) => (
             <li key={d.dishId} className="text-sm">
               <span className="flex items-center justify-between gap-2">
-                <span className="text-zinc-200 truncate">{dishNames.get(d.dishId) ?? 'A dish'}</span>
+                <span className="text-zinc-200 truncate">{d.name}</span>
                 <ScoreDisplay score={{ mean: d.score, raters: 1 }} size="sm" />
               </span>
               {d.notes && <span className="block text-xs text-zinc-400 break-words">{d.notes}</span>}

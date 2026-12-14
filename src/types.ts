@@ -351,6 +351,7 @@ export interface Dish {
 export interface DishNote {
   visitId: string;
   visitedAt: string;
+  score: number;
   notes: string;
 }
 
@@ -358,12 +359,12 @@ export interface PlaceDish extends Dish {
   me: Score | null;
   friends: Score;
   everyone: Score;
-  /** Shape isn't pinned in PLAN.md; strings or DishNote objects both render. */
-  myNotes: (string | DishNote)[];
+  myNotes: DishNote[];
 }
 
 export interface DishRating {
   dishId: string;
+  name: string;
   score: number;
   notes?: string;
 }
