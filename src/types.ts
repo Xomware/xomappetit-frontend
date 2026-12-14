@@ -402,3 +402,10 @@ export interface MyPlace {
   visitCount: number;
   lastAt: string;
 }
+
+export type DiscoverScope = 'friends' | 'everyone';
+
+export interface DiscoverResult {
+  restaurants: { restaurant: Restaurant; score: Score; distanceM: number }[];
+  recentVisits: (Visit & { restaurant: Restaurant })[];
+}
