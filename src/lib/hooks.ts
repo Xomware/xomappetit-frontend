@@ -19,6 +19,7 @@ import {
   LogVisitInput,
   EditGroupInput,
   groupsApi,
+  ApiError,
 } from './api';
 import { useAuth } from './auth-context';
 import type { DiscoverScope } from '@/types';
@@ -468,7 +469,9 @@ export function useGroup(groupId: string | null, point: { lat: number; lng: numb
   const { data, error, isLoading, mutate: retry } = useSWR(key, () => groupsApi.get(groupId!, point ?? undefined), {
     keepPreviousData: true,
   });
-  return { board: data, isLoading: !!key && isLoading, error, retry: () => retry() };
+  // keepPreviousData is for the near-me toggle; never show one group's board under another's id.
+  const board = data?.group.groupId === groupId ? data : undefined;
+  return { board, isLoading: !!key && isLoading, error, retry: () => retry() };
 }
 
 export async function createGroup(name: string, memberIds: string[]) {
@@ -477,15 +480,25 @@ export async function createGroup(name: string, memberIds: string[]) {
   return group;
 }
 
+/** groups/edit and groups/leave answer 409 when a concurrent write bumped the group's version; one retry clears it. */
+async function retryOnConflict<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.status !== 409) throw err;
+    return call();
+  }
+}
+
 export async function editGroup(body: EditGroupInput) {
-  const { group } = await groupsApi.edit(body);
+  const { group } = await retryOnConflict(() => groupsApi.edit(body));
   mutate(GROUPS_KEY);
   mutate(isGroupKey(body.groupId));
   return group;
 }
 
 export async function leaveGroup(groupId: string) {
-  await groupsApi.leave(groupId);
+  await retryOnConflict(() => groupsApi.leave(groupId));
   mutate(GROUPS_KEY);
 }
 

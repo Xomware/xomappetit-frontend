@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth, useRequireAuth } from '@/lib/auth-context';
 import { deleteGroup, leaveGroup, useGroup } from '@/lib/hooks';
+import { ApiError } from '@/lib/api';
 import { useLocation } from '@/lib/geo';
 import { useUsersById, userLabel } from '@/lib/use-users-by-id';
 import type { GroupBoard } from '@/types';
@@ -40,7 +41,11 @@ function GroupView() {
     if (error) {
       return (
         <Shell>
-          <ErrorState title="Couldn’t load this group." error={error} onRetry={retry} />
+          {error instanceof ApiError && error.status === 404 ? (
+            <ErrorState title="This group doesn’t exist, or you’re not in it." error={null} />
+          ) : (
+            <ErrorState title="Couldn’t load this group." error={error} onRetry={retry} />
+          )}
         </Shell>
       );
     }

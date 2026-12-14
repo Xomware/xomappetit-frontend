@@ -415,6 +415,7 @@ export interface Group {
   name: string;
   ownerId: string;
   memberIds: string[];
+  version: number;
   createdAt: string;
   updatedAt: string;
 }

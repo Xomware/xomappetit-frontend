@@ -26,6 +26,16 @@ export class AuthRequiredError extends Error {
   }
 }
 
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(`API error ${status}: ${message}`);
+    this.name = 'ApiError';
+  }
+}
+
 async function authHeaders(): Promise<Record<string, string>> {
   const token = await getJwtToken();
   if (!token) throw new AuthRequiredError();
@@ -64,7 +74,7 @@ async function apiPost<T>(path: string, body?: unknown): Promise<T> {
         message = parsed.error;
       }
     } catch {}
-    throw new Error(`API error ${res.status}: ${message}`);
+    throw new ApiError(res.status, message);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
