@@ -295,3 +295,110 @@ function formatAmount(n: number): string {
   if (sym) return `${whole}${sym}`;
   return Number.isInteger(n) ? String(n) : String(n);
 }
+
+// ---------- Dining ----------
+
+/** Means are on the 1-10 scale (one point = half a star). `mean` is null under 3 raters, except for `me`. */
+export interface Score {
+  mean: number | null;
+  raters: number;
+  bayes?: number;
+}
+
+export const AXES = ['food', 'service', 'speed', 'crowd', 'vibe', 'value'] as const;
+export type Axis = (typeof AXES)[number];
+
+export const AXIS_LABELS: Record<Axis, string> = {
+  food: 'Food',
+  service: 'Service',
+  speed: 'Speed',
+  crowd: 'Crowd',
+  vibe: 'Vibe',
+  value: 'Value',
+};
+
+export type AxisScores = Record<Axis, number | null>;
+
+export interface Restaurant {
+  restaurantId: string;
+  name: string;
+  category: string | null;
+  address: string | null;
+  city: string | null;
+  region: string | null;
+  postcode: string | null;
+  website: string | null;
+  phone: string | null;
+  lat: number;
+  lng: number;
+  source: 'overture' | 'user';
+}
+
+export interface NearbyRestaurant extends Restaurant {
+  distanceM: number;
+  me: Score | null;
+  everyone: Score;
+}
+
+export interface Dish {
+  dishId: string;
+  restaurantId: string;
+  name: string;
+  description?: string;
+  price?: number;
+}
+
+export interface DishNote {
+  visitId: string;
+  visitedAt: string;
+  score: number;
+  notes: string;
+}
+
+export interface PlaceDish extends Dish {
+  me: Score | null;
+  friends: Score;
+  everyone: Score;
+  myNotes: DishNote[];
+}
+
+export interface DishRating {
+  dishId: string;
+  name: string;
+  score: number;
+  notes?: string;
+}
+
+export interface Visit {
+  visitId: string;
+  userId: string;
+  restaurantId: string;
+  visitedAt: string;
+  ratings: AxisScores;
+  overall: number | null;
+  notes: string;
+  privacy: Privacy;
+  dishRatings: DishRating[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlaceDetail {
+  restaurant: Restaurant;
+  scores: {
+    me: Score | null;
+    friends: Score;
+    everyone: Score;
+    axes: { me: AxisScores | null; everyone: AxisScores | null };
+  };
+  dishes: PlaceDish[];
+  myVisits: Visit[];
+  visibleVisits: Visit[];
+}
+
+export interface MyPlace {
+  restaurant: Restaurant;
+  me: Score;
+  visitCount: number;
+  lastAt: string;
+}

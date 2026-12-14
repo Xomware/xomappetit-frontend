@@ -69,24 +69,21 @@ export default function Header() {
 
 function NavLinks() {
   const pathname = usePathname() || '/';
-  const isFeed = pathname === '/' || pathname.startsWith('/recipes');
-  const isDiscover = pathname.startsWith('/discover') || pathname.startsWith('/u/');
-  const isSearch = pathname.startsWith('/search');
   const isFriends = pathname.startsWith('/friends');
-  const isCooks = pathname.startsWith('/cooks');
 
   const { incomingPending } = useFriends();
   const friendsBadge = incomingPending.length;
 
   return (
     <nav className="flex items-center gap-1 bg-zinc-900 rounded-lg p-0.5 border border-zinc-800">
-      <NavLink href="/" active={isFeed}>Feed</NavLink>
-      <NavLink href="/discover" active={isDiscover}>Discover</NavLink>
-      <NavLink href="/search" active={isSearch}>Search</NavLink>
+      <NavLink href="/" active={isPlaces(pathname)}>Places</NavLink>
       <NavLink href="/friends" active={isFriends} badge={friendsBadge}>Friends</NavLink>
-      <NavLink href="/cooks" active={isCooks}>Cooks</NavLink>
     </nav>
   );
+}
+
+function isPlaces(pathname: string): boolean {
+  return pathname === '/' || pathname.startsWith('/places') || pathname.startsWith('/visits');
 }
 
 function NavLink({ href, active, badge, children }: { href: string; active: boolean; badge?: number; children: React.ReactNode }) {
@@ -288,11 +285,8 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
   const initial = (label || 'U').charAt(0);
 
   const items: Array<{ href: string; label: string; active: boolean; badge?: number }> = [
-    { href: '/', label: 'Feed', active: pathname === '/' || pathname.startsWith('/recipes') },
-    { href: '/discover', label: 'Discover', active: pathname.startsWith('/discover') || pathname.startsWith('/u/') },
-    { href: '/search', label: 'Search', active: pathname.startsWith('/search') },
+    { href: '/', label: 'Places', active: isPlaces(pathname) },
     { href: '/friends', label: 'Friends', active: pathname.startsWith('/friends'), badge: friendsBadge },
-    { href: '/cooks', label: 'Cooks', active: pathname.startsWith('/cooks') },
     { href: '/notifications', label: 'Notifications', active: pathname.startsWith('/notifications'), badge: unreadCount },
   ];
 

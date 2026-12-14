@@ -1,4 +1,15 @@
-import { Cook, Recipe, RecipeComment } from '@/types';
+import {
+  AxisScores,
+  Cook,
+  MyPlace,
+  NearbyRestaurant,
+  PlaceDetail,
+  Privacy,
+  Recipe,
+  RecipeComment,
+  Restaurant,
+  Visit,
+} from '@/types';
 import { getJwtToken } from './auth-context';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://api.xomappetit.xomware.com';
@@ -40,7 +51,15 @@ async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`API error ${res.status}: ${text}`);
+    // Dining routes answer { error }; older routes may send plain text.
+    let message = text;
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (parsed && typeof parsed === 'object' && 'error' in parsed && typeof parsed.error === 'string') {
+        message = parsed.error;
+      }
+    } catch {}
+    throw new Error(`API error ${res.status}: ${message}`);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -331,4 +350,41 @@ export const usersSearchApi = {
     }
     return res.json();
   },
+};
+
+export interface AddRestaurantInput {
+  name: string;
+  lat: number;
+  lng: number;
+  address?: string;
+  category?: string;
+}
+
+export const restaurantsApi = {
+  nearby: (lat: number, lng: number, q?: string): Promise<{ restaurants: NearbyRestaurant[] }> =>
+    apiPost('/restaurants/nearby', { lat, lng, ...(q ? { q } : {}) }),
+  get: (restaurantId: string): Promise<PlaceDetail> => apiPost('/restaurants/get', { restaurantId }),
+  add: (body: AddRestaurantInput): Promise<{ restaurant: Restaurant }> => apiPost('/restaurants/add', body),
+  mine: (): Promise<{ restaurants: MyPlace[] }> => apiPost('/restaurants/mine', {}),
+};
+
+/** A dish row is either an existing dish (`dishId`) or a new one created by `name`. */
+export interface LogDishRating {
+  dishId?: string;
+  name?: string;
+  score: number;
+  notes?: string;
+}
+
+export interface LogVisitInput {
+  restaurantId: string;
+  visitedAt?: string;
+  ratings: AxisScores;
+  notes?: string;
+  privacy: Privacy;
+  dishRatings: LogDishRating[];
+}
+
+export const visitsApi = {
+  log: (body: LogVisitInput): Promise<{ visit: Visit }> => apiPost('/visits/log', body),
 };

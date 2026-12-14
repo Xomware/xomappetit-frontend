@@ -1,132 +1,150 @@
 'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRequireAuth } from '@/lib/auth-context';
-import { useFeed } from '@/lib/hooks';
-import { useUsersById } from '@/lib/use-users-by-id';
-import { RecipeCard } from '@/components/RecipeCard';
-import { CookActivityCard } from '@/components/CookActivityCard';
-import { MASCOTS, mascotFor } from '@/components/Mascot';
+import { useMyPlaces, useNearby } from '@/lib/hooks';
+import { Located, formatDate, useLocation } from '@/lib/geo';
+import { PlaceRow, ScoreLabel } from '@/components/PlaceRow';
+import { ScoreDisplay } from '@/components/Stars';
+import { Segmented } from '@/components/Segmented';
+import { EmptyState, ErrorState, secondaryButton } from '@/components/StateCards';
 import Loader from '@/components/Loader';
 
-/**
- * Home = Feed. Recipes from caller + accepted friends, newest first.
- *
- * Empty states are tiered:
- *   - 0 friends + 0 recipes: nudge to add a recipe and find friends
- *   - 0 friends + some recipes (yours): show them and prompt to find friends
- *   - has friends but feed empty: prompt to publish a recipe
- */
-export default function Feed() {
-  const { isAuthenticated, isLoading: authLoading } = useRequireAuth();
-  const { items, friendCount, isLoading } = useFeed();
-  const dataReady = isAuthenticated && !isLoading;
+type Tab = 'nearby' | 'mine';
 
-  // Collect every userId we'll need to render (recipe authors + cook chefs)
-  // and resolve them in a single round trip via /users/batch-get.
-  const userIds = items.flatMap((item) =>
-    item.type === 'cook'
-      ? [item.recipe.authorUserId, ...item.cook.chefs]
-      : [item.recipe.authorUserId],
-  );
-  const { map: users } = useUsersById(userIds);
+export default function PlacesHome() {
+  const { isAuthenticated, isLoading: authLoading } = useRequireAuth();
+  const located = useLocation();
+  const [tab, setTab] = useState<Tab>('nearby');
+
+  if (authLoading || !isAuthenticated) return <Loader caption="heating up…" />;
 
   return (
-    <main className="max-w-xl mx-auto px-4 py-6 space-y-6">
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <h2 className="font-display text-2xl font-black uppercase tracking-wide">Feed</h2>
-          <p className="text-sm text-zinc-400 mt-1">
-            {friendCount > 0 ? (
-              <>
-                from you and{' '}
-                <span className="text-coral-400 font-semibold">{friendCount}</span>{' '}
-                {friendCount === 1 ? 'friend' : 'friends'}
-              </>
-            ) : (
-              'just your kitchen for now'
-            )}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link
-            href="/recipes/new"
-            className="bg-gradient-to-r from-coral-500 to-coral-400 hover:from-coral-400 hover:to-coral-300 text-white px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition shadow-lg shadow-coral-500/20 focus:outline-none focus:ring-2 focus:ring-coral-400/50"
-          >
-            + New recipe
-          </Link>
-        </div>
+    <main className="max-w-xl mx-auto px-4 py-6 space-y-5">
+      <div>
+        <h2 className="font-display text-2xl font-black uppercase tracking-wide">Places</h2>
+        <p className="text-sm text-zinc-400 mt-1">Where you ate, what you ordered, how it went.</p>
       </div>
 
-      {!dataReady || authLoading ? (
-        <Loader />
-      ) : items.length === 0 ? (
-        <EmptyFeed friendCount={friendCount} />
-      ) : (
-        <div className="flex flex-col gap-5">
-          {items.map((item) => {
-            if (item.type === 'cook') {
-              const chef = users.get(item.cook.chefs[0]) || users.get(item.recipe.authorUserId);
-              return (
-                <CookActivityCard
-                  key={`cook-${item.cook.cookId}`}
-                  cook={item.cook}
-                  recipe={item.recipe}
-                  chef={chef}
-                />
-              );
-            }
-            return (
-              <RecipeCard
-                key={`recipe-${item.recipe.recipeId}`}
-                recipe={item.recipe}
-                author={users.get(item.recipe.authorUserId)}
-                variant="feed"
-              />
-            );
-          })}
-        </div>
-      )}
+      <Segmented
+        label="Places view"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'nearby', label: 'Nearby' },
+          { value: 'mine', label: 'My places' },
+        ]}
+      />
+
+      {tab === 'nearby' ? <Nearby located={located} /> : <Mine />}
     </main>
   );
 }
 
-function EmptyFeed({ friendCount }: { friendCount: number }) {
-  const mascot = MASCOTS[mascotFor('empty-feed')];
+function Nearby({ located }: { located: Located }) {
+  const [input, setInput] = useState('');
+  const [q, setQ] = useState('');
+  const point = located.status === 'locating' ? null : located.point;
+  const { restaurants, isLoading, error, retry } = useNearby(point, q);
+
+  useEffect(() => {
+    const t = setTimeout(() => setQ(input.trim()), 300);
+    return () => clearTimeout(t);
+  }, [input]);
+
+  const addHref = q ? `/places/new?name=${encodeURIComponent(q)}` : '/places/new';
+
   return (
-    <div className="text-center py-16 border border-dashed border-zinc-800 rounded-xl">
-      <div className="text-5xl mb-3">{mascot.emoji}</div>
-      <h2 className="font-display text-2xl font-black uppercase tracking-wide">
-        {friendCount === 0 ? 'Find your kitchen crew' : 'Quiet in here'}
-      </h2>
-      <p className="text-zinc-400 text-sm mt-2 max-w-sm mx-auto">
-        {friendCount === 0
-          ? 'Add friends to see their cooking, or post your first recipe so they can see yours.'
-          : 'Your friends haven’t posted yet. Add one of your own.'}
-      </p>
-      <div className="mt-5 flex gap-2 justify-center flex-wrap">
-        <Link
-          href="/recipes/new"
-          className="bg-gradient-to-r from-coral-500 to-coral-400 hover:from-coral-400 hover:to-coral-300 text-white font-bold uppercase tracking-wider px-5 py-2.5 rounded-lg transition shadow-lg shadow-coral-500/20 focus:outline-none focus:ring-2 focus:ring-coral-400/50"
-        >
-          New recipe
-        </Link>
-        {friendCount === 0 && (
-          <>
-            <Link
-              href="/friends"
-              className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-coral-500/50 text-zinc-100 font-bold uppercase tracking-wider px-5 py-2.5 rounded-lg transition focus:outline-none focus:ring-2 focus:ring-coral-400/40"
-            >
-              Find friends
-            </Link>
-            <Link
-              href="/discover"
-              className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-coral-500/50 text-zinc-100 font-bold uppercase tracking-wider px-5 py-2.5 rounded-lg transition focus:outline-none focus:ring-2 focus:ring-coral-400/40"
-            >
-              Discover
-            </Link>
-          </>
+    <section className="space-y-4" aria-label="Nearby places">
+      <div>
+        <label htmlFor="place-search" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+          Search by name
+        </label>
+        <input
+          id="place-search"
+          type="search"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Tacos, Sushi, Joe’s…"
+          autoComplete="off"
+          className="w-full bg-zinc-900 border border-zinc-800 focus:border-coral-500/60 rounded-lg px-3 h-11 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-coral-400/30"
+        />
+      </div>
+
+      {located.status === 'fallback' && (
+        <p className="text-xs text-amber-200/80 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+          {located.reason} Showing places near Charlotte.
+        </p>
+      )}
+
+      <div aria-live="polite" aria-busy={isLoading}>
+        {located.status === 'locating' ? (
+          <Loader caption="finding you…" />
+        ) : error ? (
+          <ErrorState title="Couldn’t load nearby places." error={error} onRetry={retry} />
+        ) : isLoading && restaurants.length === 0 ? (
+          <Loader caption="looking around…" />
+        ) : restaurants.length === 0 ? (
+          <EmptyState title={q ? 'No match nearby' : 'Nothing nearby yet'}>
+            {q ? `Nothing called “${q}” close by.` : 'No restaurants on the books around here.'}
+          </EmptyState>
+        ) : (
+          <ul className="space-y-2">
+            {restaurants.map((r) => (
+              <li key={r.restaurantId}>
+                <PlaceRow restaurant={r} distanceM={r.distanceM}>
+                  {r.me?.mean != null && (
+                    <ScoreLabel label="You">
+                      <ScoreDisplay score={r.me} size="sm" />
+                    </ScoreLabel>
+                  )}
+                  <ScoreLabel label="Everyone">
+                    <ScoreDisplay score={r.everyone} size="sm" empty="No ratings yet" />
+                  </ScoreLabel>
+                </PlaceRow>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
-    </div>
+
+      <div className="flex items-center justify-between gap-3 border-t border-zinc-800 pt-4">
+        <p className="text-sm text-zinc-400">Missing a spot?</p>
+        <Link href={addHref} className={secondaryButton}>
+          Add a place
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function Mine() {
+  const { places, isLoading, error, retry } = useMyPlaces();
+
+  if (isLoading) return <Loader caption="pulling your list…" />;
+  if (error) return <ErrorState title="Couldn’t load your places." error={error} onRetry={retry} />;
+  if (places.length === 0) {
+    return (
+      <EmptyState title="No visits yet">
+        Open a place from Nearby and tap Log visit. Everywhere you rate lands here, best first.
+      </EmptyState>
+    );
+  }
+
+  return (
+    <ul className="space-y-2" aria-label="My places">
+      {places.map((p) => (
+        <li key={p.restaurant.restaurantId}>
+          <PlaceRow restaurant={p.restaurant}>
+            <ScoreLabel label="You">
+              <ScoreDisplay score={p.me} size="sm" empty="Not rated" />
+            </ScoreLabel>
+            <span className="text-xs text-zinc-500">
+              {p.visitCount} {p.visitCount === 1 ? 'visit' : 'visits'} · last {formatDate(p.lastAt)}
+            </span>
+          </PlaceRow>
+        </li>
+      ))}
+    </ul>
   );
 }

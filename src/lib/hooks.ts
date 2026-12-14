@@ -12,6 +12,10 @@ import {
   friendsApi,
   notificationsApi,
   recipesApi,
+  restaurantsApi,
+  visitsApi,
+  AddRestaurantInput,
+  LogVisitInput,
 } from './api';
 import { useAuth } from './auth-context';
 
@@ -380,4 +384,48 @@ export async function logCook(body: LogCookInput) {
   mutate(recipeKey(body.recipeId));
   mutate(RECIPES_KEY);
   return cook;
+}
+
+const MY_PLACES_KEY = 'places:mine';
+const placeKey = (id: string) => ['place', id] as const;
+
+export function useNearby(point: { lat: number; lng: number } | null, q: string) {
+  const { isAuthenticated } = useAuth();
+  const key =
+    isAuthenticated && point ? (['places:nearby', point.lat.toFixed(4), point.lng.toFixed(4), q] as const) : null;
+  const { data, error, isLoading, mutate: retry } = useSWR(
+    key,
+    () => restaurantsApi.nearby(point!.lat, point!.lng, q || undefined),
+    { keepPreviousData: true },
+  );
+  return { restaurants: data?.restaurants ?? [], isLoading: !!key && isLoading, error, retry: () => retry() };
+}
+
+export function useMyPlaces() {
+  const { isAuthenticated } = useAuth();
+  const { data, error, isLoading, mutate: retry } = useSWR(isAuthenticated ? MY_PLACES_KEY : null, () =>
+    restaurantsApi.mine(),
+  );
+  return { places: data?.restaurants ?? [], isLoading: isAuthenticated ? isLoading : false, error, retry: () => retry() };
+}
+
+export function usePlace(restaurantId: string | null) {
+  const { isAuthenticated } = useAuth();
+  const key = restaurantId && isAuthenticated ? placeKey(restaurantId) : null;
+  const { data, error, isLoading, mutate: retry } = useSWR(key, () => restaurantsApi.get(restaurantId!));
+  return { place: data, isLoading, error, retry: () => retry() };
+}
+
+export async function addRestaurant(body: AddRestaurantInput) {
+  const { restaurant } = await restaurantsApi.add(body);
+  mutate((key) => Array.isArray(key) && key[0] === 'places:nearby');
+  return restaurant;
+}
+
+export async function logVisit(body: LogVisitInput) {
+  const { visit } = await visitsApi.log(body);
+  mutate(placeKey(body.restaurantId));
+  mutate(MY_PLACES_KEY);
+  mutate((key) => Array.isArray(key) && key[0] === 'places:nearby');
+  return visit;
 }
