@@ -3,6 +3,7 @@ import {
   Cook,
   DiscoverResult,
   DiscoverScope,
+  Dish,
   Group,
   GroupBoard,
   GroupSummary,
@@ -29,9 +30,9 @@ export class AuthRequiredError extends Error {
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    message: string,
+    readonly detail: string,
   ) {
-    super(`API error ${status}: ${message}`);
+    super(`API error ${status}: ${detail}`);
     this.name = 'ApiError';
   }
 }
@@ -402,6 +403,22 @@ export interface LogVisitInput {
 
 export const visitsApi = {
   log: (body: LogVisitInput): Promise<{ visit: Visit }> => apiPost('/visits/log', body),
+};
+
+export interface MenuDraftDish {
+  name: string;
+  description?: string;
+  price?: number;
+  exists: boolean;
+}
+
+export type MenuSource = { image: { mediaType: 'image/jpeg'; data: string } } | { url: string };
+
+export const dishesApi = {
+  import: (restaurantId: string, source: MenuSource): Promise<{ dishes: MenuDraftDish[]; source: 'jsonld' | 'llm' }> =>
+    apiPost('/dishes/import', { restaurantId, ...source }),
+  add: (restaurantId: string, names: string[]): Promise<{ dishes: Dish[] }> =>
+    apiPost('/dishes/add', { restaurantId, names }),
 };
 
 export const discoverApi = {

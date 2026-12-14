@@ -1,5 +1,5 @@
 'use client';
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth, useRequireAuth } from '@/lib/auth-context';
@@ -9,7 +9,8 @@ import { categoryLabel, formatDate } from '@/lib/geo';
 import { AXES, AXIS_LABELS, AxisScores, PlaceDetail, PlaceDish, Score, Visit } from '@/types';
 import { ScoreDisplay } from '@/components/Stars';
 import { PrivacyBadge } from '@/components/PrivacyBadge';
-import { ErrorState, primaryButton } from '@/components/StateCards';
+import { ErrorState, primaryButton, secondaryButton } from '@/components/StateCards';
+import { MenuImportSheet } from '@/components/MenuImportSheet';
 import Loader from '@/components/Loader';
 
 export default function PlaceViewPage() {
@@ -63,6 +64,8 @@ function Place({ place }: { place: PlaceDetail }) {
     .filter(Boolean)
     .join(' · ');
   const logHref = `/visits/new?restaurantId=${encodeURIComponent(r.restaurantId)}`;
+  const [importing, setImporting] = useState(false);
+  const [added, setAdded] = useState<number | null>(null);
 
   return (
     <>
@@ -97,8 +100,21 @@ function Place({ place }: { place: PlaceDetail }) {
         </Section>
 
         <Section title="Dishes">
+          <button
+            type="button"
+            onClick={() => {
+              setAdded(null);
+              setImporting(true);
+            }}
+            className={`${secondaryButton} w-full`}
+          >
+            Import menu
+          </button>
+          <p aria-live="polite" className="text-sm text-emerald-300 empty:hidden">
+            {added != null ? `Added ${added} ${added === 1 ? 'dish' : 'dishes'} to the menu.` : ''}
+          </p>
           {dishes.length === 0 ? (
-            <p className="text-sm text-zinc-500">No dishes yet. Add what you ordered when you log a visit.</p>
+            <p className="text-sm text-zinc-500">No dishes yet. Import the menu, or add what you ordered when you log a visit.</p>
           ) : (
             <ul className="space-y-2">
               {sortDishes(dishes).map((d) => (
@@ -122,6 +138,17 @@ function Place({ place }: { place: PlaceDetail }) {
 
         <FriendVisits visits={friendVisits} />
       </main>
+
+      {importing && (
+        <MenuImportSheet
+          restaurantId={r.restaurantId}
+          onClose={() => setImporting(false)}
+          onSaved={(count) => {
+            setImporting(false);
+            setAdded(count);
+          }}
+        />
+      )}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-800 bg-zinc-950/95 backdrop-blur px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="max-w-xl mx-auto">
