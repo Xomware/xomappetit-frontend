@@ -20,6 +20,7 @@ import {
   EditGroupInput,
   groupsApi,
   ApiError,
+  dishesApi,
 } from './api';
 import { useAuth } from './auth-context';
 import type { DiscoverScope } from '@/types';
@@ -433,6 +434,14 @@ export async function logVisit(body: LogVisitInput) {
   mutate(MY_PLACES_KEY);
   mutate((key) => Array.isArray(key) && key[0] === 'places:nearby');
   return visit;
+}
+
+/** dishes/add takes at most 50 names per call; a menu import can have up to 200. */
+export async function addDishes(restaurantId: string, names: string[]) {
+  for (let i = 0; i < names.length; i += 50) {
+    await dishesApi.add(restaurantId, names.slice(i, i + 50));
+  }
+  mutate(placeKey(restaurantId));
 }
 
 export function useDiscover(point: { lat: number; lng: number } | null, scope: DiscoverScope) {
