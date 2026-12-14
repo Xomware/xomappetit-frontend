@@ -409,3 +409,28 @@ export interface DiscoverResult {
   restaurants: { restaurant: Restaurant; score: Score; distanceM: number }[];
   recentVisits: (Visit & { restaurant: Restaurant })[];
 }
+
+export interface Group {
+  groupId: string;
+  name: string;
+  ownerId: string;
+  memberIds: string[];
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GroupSummary {
+  groupId: string;
+  name: string;
+  ownerId: string;
+  memberCount: number;
+}
+
+export interface GroupBoard {
+  group: Group;
+  members: string[];
+  restaurants: { restaurant: Restaurant; score: Score; distanceM?: number }[];
+  dishes: { dish: Dish; restaurant: Restaurant; score: Score }[];
+  recentVisits: (Visit & { restaurant: Restaurant })[];
+}

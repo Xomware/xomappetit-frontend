@@ -35,14 +35,14 @@ export default function Header() {
           </div>
 
           {/* Desktop cluster */}
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2">
             <NavLinks />
             <NotificationsBell />
             <UserMenu />
           </div>
 
           {/* Mobile cluster */}
-          <div className="sm:hidden flex items-center gap-1">
+          <div className="md:hidden flex items-center gap-1">
             <NotificationsBell />
             <button
               type="button"
@@ -79,6 +79,7 @@ function NavLinks() {
       <NavLink href="/" active={isPlaces(pathname)}>Places</NavLink>
       <NavLink href="/map" active={pathname.startsWith('/map')}>Map</NavLink>
       <NavLink href="/discover" active={pathname.startsWith('/discover')}>Discover</NavLink>
+      <NavLink href="/groups" active={pathname.startsWith('/groups')}>Groups</NavLink>
       <NavLink href="/friends" active={isFriends} badge={friendsBadge}>Friends</NavLink>
     </nav>
   );
@@ -290,12 +291,13 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
     { href: '/', label: 'Places', active: isPlaces(pathname) },
     { href: '/map', label: 'Map', active: pathname.startsWith('/map') },
     { href: '/discover', label: 'Discover', active: pathname.startsWith('/discover') },
+    { href: '/groups', label: 'Groups', active: pathname.startsWith('/groups') },
     { href: '/friends', label: 'Friends', active: pathname.startsWith('/friends'), badge: friendsBadge },
     { href: '/notifications', label: 'Notifications', active: pathname.startsWith('/notifications'), badge: unreadCount },
   ];
 
   return (
-    <div className="fixed inset-0 z-50 sm:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+    <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button
         type="button"
         aria-label="Close menu"

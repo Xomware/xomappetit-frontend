@@ -17,6 +17,9 @@ import {
   visitsApi,
   AddRestaurantInput,
   LogVisitInput,
+  EditGroupInput,
+  groupsApi,
+  ApiError,
 } from './api';
 import { useAuth } from './auth-context';
 import type { DiscoverScope } from '@/types';
@@ -446,4 +449,60 @@ export function useDiscover(point: { lat: number; lng: number } | null, scope: D
     error,
     retry: () => retry(),
   };
+}
+
+const GROUPS_KEY = 'groups';
+const isGroupKey = (groupId: string) => (key: unknown) => Array.isArray(key) && key[0] === 'group' && key[1] === groupId;
+
+export function useGroups() {
+  const { isAuthenticated } = useAuth();
+  const { data, error, isLoading, mutate: retry } = useSWR(isAuthenticated ? GROUPS_KEY : null, () => groupsApi.list());
+  return { groups: data?.groups ?? [], isLoading: isAuthenticated ? isLoading : false, error, retry: () => retry() };
+}
+
+export function useGroup(groupId: string | null, point: { lat: number; lng: number } | null) {
+  const { isAuthenticated } = useAuth();
+  const key =
+    groupId && isAuthenticated
+      ? (['group', groupId, point ? `${point.lat.toFixed(4)},${point.lng.toFixed(4)}` : 'all'] as const)
+      : null;
+  const { data, error, isLoading, mutate: retry } = useSWR(key, () => groupsApi.get(groupId!, point ?? undefined), {
+    keepPreviousData: true,
+  });
+  // keepPreviousData is for the near-me toggle; never show one group's board under another's id.
+  const board = data?.group.groupId === groupId ? data : undefined;
+  return { board, isLoading: !!key && isLoading, error, retry: () => retry() };
+}
+
+export async function createGroup(name: string, memberIds: string[]) {
+  const { group } = await groupsApi.create(name, memberIds);
+  mutate(GROUPS_KEY);
+  return group;
+}
+
+/** groups/edit and groups/leave answer 409 when a concurrent write bumped the group's version; one retry clears it. */
+async function retryOnConflict<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.status !== 409) throw err;
+    return call();
+  }
+}
+
+export async function editGroup(body: EditGroupInput) {
+  const { group } = await retryOnConflict(() => groupsApi.edit(body));
+  mutate(GROUPS_KEY);
+  mutate(isGroupKey(body.groupId));
+  return group;
+}
+
+export async function leaveGroup(groupId: string) {
+  await retryOnConflict(() => groupsApi.leave(groupId));
+  mutate(GROUPS_KEY);
+}
+
+export async function deleteGroup(groupId: string) {
+  await groupsApi.delete(groupId);
+  mutate(GROUPS_KEY);
 }
