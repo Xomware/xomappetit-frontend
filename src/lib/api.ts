@@ -1,6 +1,8 @@
 import {
   AxisScores,
   Cook,
+  DiscoverResult,
+  DiscoverScope,
   MyPlace,
   NearbyRestaurant,
   PlaceDetail,
@@ -387,4 +389,9 @@ export interface LogVisitInput {
 
 export const visitsApi = {
   log: (body: LogVisitInput): Promise<{ visit: Visit }> => apiPost('/visits/log', body),
+};
+
+export const discoverApi = {
+  nearby: (lat: number, lng: number, scope: DiscoverScope): Promise<DiscoverResult> =>
+    apiPost('/discover/nearby', { lat, lng, scope }),
 };

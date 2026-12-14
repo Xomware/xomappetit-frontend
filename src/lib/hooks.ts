@@ -13,11 +13,13 @@ import {
   notificationsApi,
   recipesApi,
   restaurantsApi,
+  discoverApi,
   visitsApi,
   AddRestaurantInput,
   LogVisitInput,
 } from './api';
 import { useAuth } from './auth-context';
+import type { DiscoverScope } from '@/types';
 
 const FRIENDS_KEY = 'friends';
 const FEED_KEY = 'friends:feed';
@@ -428,4 +430,20 @@ export async function logVisit(body: LogVisitInput) {
   mutate(MY_PLACES_KEY);
   mutate((key) => Array.isArray(key) && key[0] === 'places:nearby');
   return visit;
+}
+
+export function useDiscover(point: { lat: number; lng: number } | null, scope: DiscoverScope) {
+  const { isAuthenticated } = useAuth();
+  const key =
+    isAuthenticated && point ? (['discover', point.lat.toFixed(4), point.lng.toFixed(4), scope] as const) : null;
+  const { data, error, isLoading, mutate: retry } = useSWR(key, () =>
+    discoverApi.nearby(point!.lat, point!.lng, scope),
+  );
+  return {
+    restaurants: data?.restaurants ?? [],
+    recentVisits: data?.recentVisits ?? [],
+    isLoading: !!key && isLoading,
+    error,
+    retry: () => retry(),
+  };
 }

@@ -77,6 +77,8 @@ function NavLinks() {
   return (
     <nav className="flex items-center gap-1 bg-zinc-900 rounded-lg p-0.5 border border-zinc-800">
       <NavLink href="/" active={isPlaces(pathname)}>Places</NavLink>
+      <NavLink href="/map" active={pathname.startsWith('/map')}>Map</NavLink>
+      <NavLink href="/discover" active={pathname.startsWith('/discover')}>Discover</NavLink>
       <NavLink href="/friends" active={isFriends} badge={friendsBadge}>Friends</NavLink>
     </nav>
   );
@@ -286,6 +288,8 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
 
   const items: Array<{ href: string; label: string; active: boolean; badge?: number }> = [
     { href: '/', label: 'Places', active: isPlaces(pathname) },
+    { href: '/map', label: 'Map', active: pathname.startsWith('/map') },
+    { href: '/discover', label: 'Discover', active: pathname.startsWith('/discover') },
     { href: '/friends', label: 'Friends', active: pathname.startsWith('/friends'), badge: friendsBadge },
     { href: '/notifications', label: 'Notifications', active: pathname.startsWith('/notifications'), badge: unreadCount },
   ];
