@@ -17,6 +17,8 @@ import {
   visitsApi,
   AddRestaurantInput,
   LogVisitInput,
+  EditGroupInput,
+  groupsApi,
 } from './api';
 import { useAuth } from './auth-context';
 import type { DiscoverScope } from '@/types';
@@ -446,4 +448,48 @@ export function useDiscover(point: { lat: number; lng: number } | null, scope: D
     error,
     retry: () => retry(),
   };
+}
+
+const GROUPS_KEY = 'groups';
+const isGroupKey = (groupId: string) => (key: unknown) => Array.isArray(key) && key[0] === 'group' && key[1] === groupId;
+
+export function useGroups() {
+  const { isAuthenticated } = useAuth();
+  const { data, error, isLoading, mutate: retry } = useSWR(isAuthenticated ? GROUPS_KEY : null, () => groupsApi.list());
+  return { groups: data?.groups ?? [], isLoading: isAuthenticated ? isLoading : false, error, retry: () => retry() };
+}
+
+export function useGroup(groupId: string | null, point: { lat: number; lng: number } | null) {
+  const { isAuthenticated } = useAuth();
+  const key =
+    groupId && isAuthenticated
+      ? (['group', groupId, point ? `${point.lat.toFixed(4)},${point.lng.toFixed(4)}` : 'all'] as const)
+      : null;
+  const { data, error, isLoading, mutate: retry } = useSWR(key, () => groupsApi.get(groupId!, point ?? undefined), {
+    keepPreviousData: true,
+  });
+  return { board: data, isLoading: !!key && isLoading, error, retry: () => retry() };
+}
+
+export async function createGroup(name: string, memberIds: string[]) {
+  const { group } = await groupsApi.create(name, memberIds);
+  mutate(GROUPS_KEY);
+  return group;
+}
+
+export async function editGroup(body: EditGroupInput) {
+  const { group } = await groupsApi.edit(body);
+  mutate(GROUPS_KEY);
+  mutate(isGroupKey(body.groupId));
+  return group;
+}
+
+export async function leaveGroup(groupId: string) {
+  await groupsApi.leave(groupId);
+  mutate(GROUPS_KEY);
+}
+
+export async function deleteGroup(groupId: string) {
+  await groupsApi.delete(groupId);
+  mutate(GROUPS_KEY);
 }

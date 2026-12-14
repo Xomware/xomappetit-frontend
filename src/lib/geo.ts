@@ -13,11 +13,15 @@ export type Located =
   | { status: 'device'; point: Point }
   | { status: 'fallback'; point: Point; reason: string };
 
-/** Browser location once on mount; Charlotte when it's denied, unsupported or slow. */
-export function useLocation(): Located {
+/**
+ * Browser location once on mount, or once `enabled` turns true; Charlotte when it's denied, unsupported or slow.
+ * Stays 'locating' while disabled, so the permission prompt only shows when the user asks for it.
+ */
+export function useLocation(enabled = true): Located {
   const [state, setState] = useState<Located>({ status: 'locating' });
 
   useEffect(() => {
+    if (!enabled) return;
     if (!navigator.geolocation) {
       setState({ status: 'fallback', point: CHARLOTTE, reason: 'Location isn’t available in this browser.' });
       return;
@@ -32,7 +36,7 @@ export function useLocation(): Located {
         }),
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 5 * 60_000 },
     );
-  }, []);
+  }, [enabled]);
 
   return state;
 }

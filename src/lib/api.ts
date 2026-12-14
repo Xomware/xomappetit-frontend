@@ -3,6 +3,9 @@ import {
   Cook,
   DiscoverResult,
   DiscoverScope,
+  Group,
+  GroupBoard,
+  GroupSummary,
   MyPlace,
   NearbyRestaurant,
   PlaceDetail,
@@ -394,4 +397,22 @@ export const visitsApi = {
 export const discoverApi = {
   nearby: (lat: number, lng: number, scope: DiscoverScope): Promise<DiscoverResult> =>
     apiPost('/discover/nearby', { lat, lng, scope }),
+};
+
+export interface EditGroupInput {
+  groupId: string;
+  name?: string;
+  addIds?: string[];
+  removeIds?: string[];
+}
+
+export const groupsApi = {
+  list: (): Promise<{ groups: GroupSummary[] }> => apiPost('/groups/list', {}),
+  get: (groupId: string, point?: { lat: number; lng: number }): Promise<GroupBoard> =>
+    apiPost('/groups/get', { groupId, ...(point ? { lat: point.lat, lng: point.lng } : {}) }),
+  create: (name: string, memberIds: string[]): Promise<{ group: Group }> =>
+    apiPost('/groups/create', { name, memberIds }),
+  edit: (body: EditGroupInput): Promise<{ group: Group }> => apiPost('/groups/edit', body),
+  leave: (groupId: string): Promise<{ ok: true }> => apiPost('/groups/leave', { groupId }),
+  delete: (groupId: string): Promise<{ ok: true }> => apiPost('/groups/delete', { groupId }),
 };
