@@ -332,6 +332,14 @@ export interface Restaurant {
   lat: number;
   lng: number;
   source: 'overture' | 'user';
+  /** Where the web search for the menu stands; absent until the place is first opened. */
+  menu?: MenuStatus;
+}
+
+export interface MenuStatus {
+  status: 'finding' | 'found' | 'none' | 'failed';
+  checkedAt: string;
+  sourceUrl?: string;
 }
 
 export interface NearbyRestaurant extends Restaurant {

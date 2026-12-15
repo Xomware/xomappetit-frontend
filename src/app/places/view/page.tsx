@@ -6,7 +6,7 @@ import { useAuth, useRequireAuth } from '@/lib/auth-context';
 import { usePlace } from '@/lib/hooks';
 import { useUsersById, userLabel } from '@/lib/use-users-by-id';
 import { categoryLabel, formatDate } from '@/lib/geo';
-import { AXES, AXIS_LABELS, AxisScores, PlaceDetail, PlaceDish, Score, Visit } from '@/types';
+import { AXES, AXIS_LABELS, AxisScores, MenuStatus, PlaceDetail, PlaceDish, Score, Visit } from '@/types';
 import { ScoreDisplay } from '@/components/Stars';
 import { PrivacyBadge } from '@/components/PrivacyBadge';
 import { ErrorState, primaryButton, secondaryButton } from '@/components/StateCards';
@@ -99,7 +99,18 @@ function Place({ place }: { place: PlaceDetail }) {
           <AxesTable me={scores.axes.me} everyone={scores.axes.everyone} />
         </Section>
 
-        <Section title="Dishes">
+        <Section title="Menu">
+          <MenuState menu={r.menu} hasDishes={dishes.length > 0} />
+          <p aria-live="polite" className="text-sm text-emerald-300 empty:hidden">
+            {added != null ? `Added ${added} ${added === 1 ? 'dish' : 'dishes'} to the menu.` : ''}
+          </p>
+          {dishes.length > 0 && (
+            <ul className="divide-y divide-zinc-800 bg-zinc-900/60 border border-zinc-800 rounded-xl">
+              {sortDishes(dishes).map((d) => (
+                <DishRow key={d.dishId} dish={d} />
+              ))}
+            </ul>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -108,20 +119,8 @@ function Place({ place }: { place: PlaceDetail }) {
             }}
             className={`${secondaryButton} w-full`}
           >
-            Import menu
+            {dishes.length ? 'Add dishes from a photo' : 'Add the menu from a photo'}
           </button>
-          <p aria-live="polite" className="text-sm text-emerald-300 empty:hidden">
-            {added != null ? `Added ${added} ${added === 1 ? 'dish' : 'dishes'} to the menu.` : ''}
-          </p>
-          {dishes.length === 0 ? (
-            <p className="text-sm text-zinc-500">No dishes yet. Import the menu, or add what you ordered when you log a visit.</p>
-          ) : (
-            <ul className="space-y-2">
-              {sortDishes(dishes).map((d) => (
-                <DishRow key={d.dishId} dish={d} />
-              ))}
-            </ul>
-          )}
         </Section>
 
         <Section title="Your visits">
@@ -220,19 +219,66 @@ function sortDishes(dishes: PlaceDish[]): PlaceDish[] {
   );
 }
 
+function MenuState({ menu, hasDishes }: { menu?: MenuStatus; hasDishes: boolean }) {
+  if (menu?.status === 'finding') {
+    return (
+      <p role="status" className="flex items-center gap-3 text-sm text-zinc-300 bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-3">
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-coral-400 animate-pulse" aria-hidden="true" />
+        Finding the menu online. This takes about 20 seconds.
+      </p>
+    );
+  }
+  if (menu?.status === 'found' && menu.sourceUrl) {
+    return (
+      <p className="text-xs text-zinc-500">
+        Menu from{' '}
+        <a href={menu.sourceUrl} target="_blank" rel="noreferrer" className="text-coral-400 hover:text-coral-300 underline-offset-2 hover:underline">
+          {hostOf(menu.sourceUrl)}
+        </a>
+        . Prices may have changed.
+      </p>
+    );
+  }
+  if (hasDishes) return null;
+  return (
+    <p className="text-sm text-zinc-500">
+      {menu?.status === 'none' || menu?.status === 'failed'
+        ? 'Couldn’t find this menu online. Snap a photo of it, or add what you ordered when you log a visit.'
+        : 'No dishes yet.'}
+    </p>
+  );
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+const hasScore = (s: Score | null) => s?.mean != null;
+
 function DishRow({ dish }: { dish: PlaceDish }) {
   const notes = dish.myNotes.filter((n) => n.notes);
+  const rated = hasScore(dish.me) || hasScore(dish.friends) || hasScore(dish.everyone);
   return (
-    <li className="bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-3">
-      <p className="font-semibold text-zinc-100">{dish.name}</p>
-      <div className="mt-1.5 grid grid-cols-[5.5rem_1fr] gap-y-1 items-center text-xs">
-        <span className="font-bold uppercase tracking-wider text-zinc-500">You</span>
-        <ScoreDisplay score={dish.me} size="sm" empty="Not rated" />
-        <span className="font-bold uppercase tracking-wider text-zinc-500">Friends</span>
-        <ScoreDisplay score={dish.friends} size="sm" />
-        <span className="font-bold uppercase tracking-wider text-zinc-500">Everyone</span>
-        <ScoreDisplay score={dish.everyone} size="sm" />
+    <li className="px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-semibold text-zinc-100 break-words">{dish.name}</p>
+        {dish.price != null && <span className="text-sm tabular-nums text-zinc-400 shrink-0">${dish.price.toFixed(2)}</span>}
       </div>
+      {dish.description && <p className="text-xs text-zinc-500 mt-0.5 break-words">{dish.description}</p>}
+      {rated && (
+        <div className="mt-1.5 grid grid-cols-[5.5rem_1fr] gap-y-1 items-center text-xs">
+          <span className="font-bold uppercase tracking-wider text-zinc-500">You</span>
+          <ScoreDisplay score={dish.me} size="sm" empty="Not rated" />
+          <span className="font-bold uppercase tracking-wider text-zinc-500">Friends</span>
+          <ScoreDisplay score={dish.friends} size="sm" />
+          <span className="font-bold uppercase tracking-wider text-zinc-500">Everyone</span>
+          <ScoreDisplay score={dish.everyone} size="sm" />
+        </div>
+      )}
       {notes.length > 0 && (
         <ul className="mt-2 space-y-1 border-l-2 border-coral-500/40 pl-3">
           {notes.map((n) => (
