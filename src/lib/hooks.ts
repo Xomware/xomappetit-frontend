@@ -418,7 +418,10 @@ export function useMyPlaces() {
 export function usePlace(restaurantId: string | null) {
   const { isAuthenticated } = useAuth();
   const key = restaurantId && isAuthenticated ? placeKey(restaurantId) : null;
-  const { data, error, isLoading, mutate: retry } = useSWR(key, () => restaurantsApi.get(restaurantId!));
+  const { data, error, isLoading, mutate: retry } = useSWR(key, () => restaurantsApi.get(restaurantId!), {
+    // The menu search runs in the background; poll until it settles.
+    refreshInterval: (d) => (d?.restaurant.menu?.status === 'finding' ? 4000 : 0),
+  });
   return { place: data, isLoading, error, retry: () => retry() };
 }
 
