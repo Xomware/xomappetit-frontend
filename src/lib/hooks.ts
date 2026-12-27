@@ -407,7 +407,14 @@ export function useNearby(point: { lat: number; lng: number } | null, q: string,
     () => restaurantsApi.nearby(point!.lat, point!.lng, radiusMi, q || undefined),
     { keepPreviousData: true },
   );
-  return { restaurants: data?.restaurants ?? [], isLoading: !!key && isLoading, error, retry: () => retry() };
+  return {
+    restaurants: data?.restaurants ?? [],
+    center: data?.center ?? null,
+    searchedMi: data?.radiusMi ?? radiusMi,
+    isLoading: !!key && isLoading,
+    error,
+    retry: () => retry(),
+  };
 }
 
 export function useMyPlaces() {

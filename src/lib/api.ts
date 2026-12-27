@@ -379,8 +379,15 @@ export interface AddRestaurantInput {
 export const RADII_MI = [3, 10, 25] as const;
 export type RadiusMi = (typeof RADII_MI)[number];
 
+/** `center` is set when `q` ended in a city and the search ran there instead. */
+export interface NearbyResult {
+  restaurants: NearbyRestaurant[];
+  radiusMi?: number;
+  center?: { lat: number; lng: number; label: string } | null;
+}
+
 export const restaurantsApi = {
-  nearby: (lat: number, lng: number, radiusMi: RadiusMi, q?: string): Promise<{ restaurants: NearbyRestaurant[] }> =>
+  nearby: (lat: number, lng: number, radiusMi: RadiusMi, q?: string): Promise<NearbyResult> =>
     apiPost('/restaurants/nearby', { lat, lng, radiusMi, ...(q ? { q } : {}) }),
   get: (restaurantId: string): Promise<PlaceDetail> => apiPost('/restaurants/get', { restaurantId }),
   add: (body: AddRestaurantInput): Promise<{ restaurant: Restaurant }> => apiPost('/restaurants/add', body),

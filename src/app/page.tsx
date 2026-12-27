@@ -47,9 +47,9 @@ function Nearby({ located }: { located: Located }) {
   const [q, setQ] = useState('');
   const [radiusMi, setRadiusMi] = useState<RadiusMi>(3);
   const point = located.status === 'locating' ? null : located.point;
-  const { restaurants, isLoading, error, retry } = useNearby(point, q, radiusMi);
+  const { restaurants, center, searchedMi, isLoading, error, retry } = useNearby(point, q, radiusMi);
   const wider = RADII_MI.find((r) => r > radiusMi);
-  const where = located.status === 'device' ? 'you' : 'Charlotte';
+  const where = center ? center.label : located.status === 'device' ? 'you' : 'Charlotte';
 
   useEffect(() => {
     const t = setTimeout(() => setQ(input.trim()), 300);
@@ -69,7 +69,7 @@ function Nearby({ located }: { located: Located }) {
           type="search"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Tacos, Sushi, Joe’s…"
+          placeholder="Joe’s, or Joe’s Denver…"
           autoComplete="off"
           className="w-full bg-zinc-900 border border-zinc-800 focus:border-coral-500/60 rounded-lg px-3 h-11 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-coral-400/30"
         />
@@ -77,7 +77,7 @@ function Nearby({ located }: { located: Located }) {
 
       {located.status !== 'locating' && (
         <p className="text-xs text-zinc-500">
-          Within {radiusMi} mi of {where}
+          Within {searchedMi} mi of {where}
         </p>
       )}
 
@@ -120,7 +120,7 @@ function Nearby({ located }: { located: Located }) {
         )}
       </div>
 
-      {wider && located.status !== 'locating' && !error && (
+      {wider && !center && located.status !== 'locating' && !error && (
         <button type="button" onClick={() => setRadiusMi(wider)} disabled={isLoading} className={`${secondaryButton} w-full`}>
           {isLoading ? 'Looking…' : `Expand to ${wider} mi`}
         </button>
