@@ -3,7 +3,7 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth, useRequireAuth } from '@/lib/auth-context';
-import { usePlace } from '@/lib/hooks';
+import { findMenu, usePlace } from '@/lib/hooks';
 import { useUsersById, userLabel } from '@/lib/use-users-by-id';
 import { categoryLabel, formatDate } from '@/lib/geo';
 import { AXES, AXIS_LABELS, AxisScores, MenuStatus, PlaceDetail, PlaceDish, Score, Visit } from '@/types';
@@ -101,6 +101,7 @@ function Place({ place }: { place: PlaceDetail }) {
 
         <Section title="Menu">
           <MenuState menu={r.menu} hasDishes={dishes.length > 0} />
+          {r.menu?.status !== 'found' && r.menu?.status !== 'finding' && <FindMenuButton restaurantId={r.restaurantId} />}
           <p aria-live="polite" className="text-sm text-emerald-300 empty:hidden">
             {added != null ? `Added ${added} ${added === 1 ? 'dish' : 'dishes'} to the menu.` : ''}
           </p>
@@ -216,6 +217,35 @@ function sortDishes(dishes: PlaceDish[]): PlaceDish[] {
   const desc = (a: number | null | undefined, b: number | null | undefined) => (b ?? -1) - (a ?? -1);
   return [...dishes].sort(
     (a, b) => desc(a.me?.mean, b.me?.mean) || desc(a.everyone.mean, b.everyone.mean) || a.name.localeCompare(b.name),
+  );
+}
+
+function FindMenuButton({ restaurantId }: { restaurantId: string }) {
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = async () => {
+    setError(null);
+    setStarting(true);
+    try {
+      await findMenu(restaurantId);
+    } catch (err) {
+      setError(err instanceof Error ? `Couldn’t start the search: ${err.message}` : 'Couldn’t start the search.');
+    }
+    setStarting(false);
+  };
+
+  return (
+    <>
+      <button type="button" onClick={start} disabled={starting} className={`${secondaryButton} w-full`}>
+        {starting ? 'Starting…' : 'Find the menu online'}
+      </button>
+      {error && (
+        <p role="alert" className="text-sm text-coral-200 bg-coral-500/10 border border-coral-500/30 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 
