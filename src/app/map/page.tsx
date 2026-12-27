@@ -67,7 +67,7 @@ function PlacesMap({ start, notice }: { start: Point; notice: string | null }) {
   const [mapError, setMapError] = useState(false);
   const [center, setCenter] = useState<Point>(start);
   const [selected, setSelected] = useState<NearbyRestaurant | null>(null);
-  const { restaurants, isLoading, error, retry } = useNearby(center, '');
+  const { restaurants, isLoading, error, retry } = useNearby(center, '', 3);
 
   useEffect(() => {
     let cancelled = false;

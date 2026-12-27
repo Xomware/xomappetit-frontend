@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRequireAuth } from '@/lib/auth-context';
 import { useMyPlaces, useNearby } from '@/lib/hooks';
 import { Located, formatDate, useLocation } from '@/lib/geo';
+import { RADII_MI, RadiusMi } from '@/lib/api';
 import { PlaceRow, ScoreLabel } from '@/components/PlaceRow';
 import { ScoreDisplay } from '@/components/Stars';
 import { Segmented } from '@/components/Segmented';
@@ -44,8 +45,11 @@ export default function PlacesHome() {
 function Nearby({ located }: { located: Located }) {
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
+  const [radiusMi, setRadiusMi] = useState<RadiusMi>(3);
   const point = located.status === 'locating' ? null : located.point;
-  const { restaurants, isLoading, error, retry } = useNearby(point, q);
+  const { restaurants, isLoading, error, retry } = useNearby(point, q, radiusMi);
+  const wider = RADII_MI.find((r) => r > radiusMi);
+  const where = located.status === 'device' ? 'you' : 'Charlotte';
 
   useEffect(() => {
     const t = setTimeout(() => setQ(input.trim()), 300);
@@ -71,6 +75,12 @@ function Nearby({ located }: { located: Located }) {
         />
       </div>
 
+      {located.status !== 'locating' && (
+        <p className="text-xs text-zinc-500">
+          Within {radiusMi} mi of {where}
+        </p>
+      )}
+
       {located.status === 'fallback' && (
         <p className="text-xs text-amber-200/80 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
           {located.reason} Showing places near Charlotte.
@@ -86,7 +96,9 @@ function Nearby({ located }: { located: Located }) {
           <Loader caption="looking around…" />
         ) : restaurants.length === 0 ? (
           <EmptyState title={q ? 'No match nearby' : 'Nothing nearby yet'}>
-            {q ? `Nothing called “${q}” close by.` : 'No restaurants on the books around here.'}
+            {q
+              ? `Nothing called “${q}” within ${radiusMi} mi.`
+              : `No restaurants on the books within ${radiusMi} mi.`}
           </EmptyState>
         ) : (
           <ul className="space-y-2">
@@ -107,6 +119,12 @@ function Nearby({ located }: { located: Located }) {
           </ul>
         )}
       </div>
+
+      {wider && located.status !== 'locating' && !error && (
+        <button type="button" onClick={() => setRadiusMi(wider)} disabled={isLoading} className={`${secondaryButton} w-full`}>
+          {isLoading ? 'Looking…' : `Expand to ${wider} mi`}
+        </button>
+      )}
 
       <div className="flex items-center justify-between gap-3 border-t border-zinc-800 pt-4">
         <p className="text-sm text-zinc-400">Missing a spot?</p>
