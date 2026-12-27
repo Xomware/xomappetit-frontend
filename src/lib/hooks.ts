@@ -21,6 +21,7 @@ import {
   groupsApi,
   ApiError,
   dishesApi,
+  RadiusMi,
 } from './api';
 import { useAuth } from './auth-context';
 import type { DiscoverScope } from '@/types';
@@ -395,13 +396,15 @@ export async function logCook(body: LogCookInput) {
 const MY_PLACES_KEY = 'places:mine';
 const placeKey = (id: string) => ['place', id] as const;
 
-export function useNearby(point: { lat: number; lng: number } | null, q: string) {
+export function useNearby(point: { lat: number; lng: number } | null, q: string, radiusMi: RadiusMi) {
   const { isAuthenticated } = useAuth();
   const key =
-    isAuthenticated && point ? (['places:nearby', point.lat.toFixed(4), point.lng.toFixed(4), q] as const) : null;
+    isAuthenticated && point
+      ? (['places:nearby', point.lat.toFixed(4), point.lng.toFixed(4), q, radiusMi] as const)
+      : null;
   const { data, error, isLoading, mutate: retry } = useSWR(
     key,
-    () => restaurantsApi.nearby(point!.lat, point!.lng, q || undefined),
+    () => restaurantsApi.nearby(point!.lat, point!.lng, radiusMi, q || undefined),
     { keepPreviousData: true },
   );
   return { restaurants: data?.restaurants ?? [], isLoading: !!key && isLoading, error, retry: () => retry() };

@@ -376,9 +376,12 @@ export interface AddRestaurantInput {
   category?: string;
 }
 
+export const RADII_MI = [3, 10, 25] as const;
+export type RadiusMi = (typeof RADII_MI)[number];
+
 export const restaurantsApi = {
-  nearby: (lat: number, lng: number, q?: string): Promise<{ restaurants: NearbyRestaurant[] }> =>
-    apiPost('/restaurants/nearby', { lat, lng, ...(q ? { q } : {}) }),
+  nearby: (lat: number, lng: number, radiusMi: RadiusMi, q?: string): Promise<{ restaurants: NearbyRestaurant[] }> =>
+    apiPost('/restaurants/nearby', { lat, lng, radiusMi, ...(q ? { q } : {}) }),
   get: (restaurantId: string, findMenu = false): Promise<PlaceDetail> =>
     apiPost('/restaurants/get', { restaurantId, ...(findMenu ? { findMenu } : {}) }),
   add: (body: AddRestaurantInput): Promise<{ restaurant: Restaurant }> => apiPost('/restaurants/add', body),
