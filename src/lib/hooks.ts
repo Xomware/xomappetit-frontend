@@ -422,10 +422,16 @@ export function usePlace(restaurantId: string | null) {
   const { isAuthenticated } = useAuth();
   const key = restaurantId && isAuthenticated ? placeKey(restaurantId) : null;
   const { data, error, isLoading, mutate: retry } = useSWR(key, () => restaurantsApi.get(restaurantId!), {
-    // The menu search runs in the background; poll until it settles.
+    // A requested menu search runs in the background; poll until it settles.
     refreshInterval: (d) => (d?.restaurant.menu?.status === 'finding' ? 4000 : 0),
   });
   return { place: data, isLoading, error, retry: () => retry() };
+}
+
+/** Starts the web search for a place's menu; usePlace polls until it settles. */
+export async function findMenu(restaurantId: string) {
+  const place = await restaurantsApi.get(restaurantId, true);
+  await mutate(placeKey(restaurantId), place, { revalidate: false });
 }
 
 export async function addRestaurant(body: AddRestaurantInput) {
